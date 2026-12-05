@@ -4,8 +4,9 @@ import os
 import requests
 from dotenv import load_dotenv
 from datetime import datetime
+from pathlib import Path
 
-load_dotenv()
+load_dotenv(Path(__file__).parent / ".env")
 
 BASE_URL = os.environ["DEYE_BASE_URL"]
 _token = None

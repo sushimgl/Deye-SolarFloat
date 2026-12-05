@@ -1,9 +1,11 @@
 import sys
 
-from PySide6.QtCore import QObject, QRunnable, Qt, QThreadPool, QTimer, Signal
+from PySide6.QtCore import QObject, QRunnable, QSettings, Qt, QThreadPool, QTimer, Signal
 from PySide6.QtWidgets import QApplication, QFrame, QLabel, QMenu, QVBoxLayout, QWidget
 
+
 import deye_api
+import startup
 
 REFRESH_MS = 5 * 60 * 1000 
 
@@ -68,6 +70,11 @@ class SolarWidget(QWidget):
         self.timer.timeout.connect(self.refresh)
         self.timer.start(REFRESH_MS)
         self.refresh()
+        
+        self.settings = QSettings("DeyeSolarFloat", "Widget")
+        saved = self.settings.value("pos")
+        if saved is not None:
+            self.move(saved)
 
     # ---- data ----
     def refresh(self):
@@ -79,10 +86,6 @@ class SolarWidget(QWidget):
         QThreadPool.globalInstance().start(self._job)
 
     def on_data(self, d: dict):
-        self._job = None
-        self.solar.setText(f"☀  Solar  {d['solar']:,.0f} W")
-        self.load.setText(f"🏠  Load  {d['load']:,.0f} W")
-
         flow = d["battery_flow"]
         if flow > 0:
             state = f"+ {flow:,.0f} W"
@@ -96,6 +99,13 @@ class SolarWidget(QWidget):
         grid = "—" if d["grid"] is None else f"{d['grid']:,.0f} W"
         self.grid.setText(f"⚡  Grid  {grid}")
         self.status.setText(f"Updated {d['updated']:%I:%M %p}")
+        
+        self._job = None
+        self.solar.setText(f"☀  Solar  {d['solar']:,.0f} W")
+        self.load.setText(f"🏠  Load  {d['load']:,.0f} W")
+        
+        color = "#4cd964" if flow > 0 else "#ff9f0a" if flow < 0 else "white"
+        self.battery.setStyleSheet(f"color: {color};")
 
     def on_error(self, msg: str):
         self._job = None
@@ -113,10 +123,15 @@ class SolarWidget(QWidget):
 
     def mouseReleaseEvent(self, e):
         self._drag_offset = None
+        self.settings.setValue("pos", self.pos())
 
     def contextMenuEvent(self, e):
         menu = QMenu(self)
         menu.addAction("Refresh now", self.refresh)
+        autostart = menu.addAction("Start with Windows")
+        autostart.setCheckable(True)
+        autostart.setChecked(startup.is_enabled())
+        autostart.toggled.connect(startup.set_enabled)
         menu.addAction("Quit", QApplication.quit)
         menu.exec(e.globalPos())
 
