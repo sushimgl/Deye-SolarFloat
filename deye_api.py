@@ -3,11 +3,12 @@ import os
 
 import requests
 from dotenv import load_dotenv
+from datetime import datetime
 
 load_dotenv()
 
 BASE_URL = os.environ["DEYE_BASE_URL"]
-
+_token = None
 
 def get_token() -> str:
     pw_hash = hashlib.sha256(os.environ["DEYE_PASSWORD"].encode()).hexdigest().lower()
@@ -43,6 +44,32 @@ def post(path: str, token: str, body: dict | None = None) -> dict:
 def get_station_latest(token: str, station_id: int) -> dict:
     return post("/station/latest", token, {"stationId": station_id})
 
+def fetch_summary() -> dict:
+    """Return the values the widget needs, logging in again if needed."""
+    global _token
+    station_id = int(os.environ["DEYE_STATION_ID"])
+    raw = None
+    for attempt in range(2):
+        try:
+            if _token is None:
+                _token = get_token()
+            raw = get_station_latest(_token, station_id)
+            break
+        except RuntimeError:
+            _token = None
+            if attempt == 1:
+                raise
+
+    charge = raw.get("chargePower") or 0
+    discharge = raw.get("dischargePower") or 0
+    return {
+        "solar": raw.get("generationPower") or 0,
+        "load": raw.get("consumptionPower") or 0,
+        "soc": raw.get("batterySOC"),
+        "battery_flow": charge - discharge,
+        "grid": raw.get("gridPower"),
+        "updated": datetime.fromtimestamp(raw["lastUpdateTime"]),
+    }
 
 if __name__ == "__main__":
     token = get_token()
