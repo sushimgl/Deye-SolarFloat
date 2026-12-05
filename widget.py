@@ -85,9 +85,9 @@ class SolarWidget(QWidget):
 
         flow = d["battery_flow"]
         if flow > 0:
-            state = f"charging {flow:,.0f} W"
+            state = f"+ {flow:,.0f} W"
         elif flow < 0:
-            state = f"discharging {-flow:,.0f} W"
+            state = f"- {-flow:,.0f} W"
         else:
             state = "idle"
         soc = "—" if d["soc"] is None else f"{d['soc']:.0f}%"
