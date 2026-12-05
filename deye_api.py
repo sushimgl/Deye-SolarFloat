@@ -1,63 +1,60 @@
 import hashlib
-import os
+from datetime import datetime
 
 import requests
-from dotenv import load_dotenv
-from datetime import datetime
-from pathlib import Path
 
-load_dotenv(Path(__file__).parent / ".env")
+import config
 
-BASE_URL = os.environ["DEYE_BASE_URL"]
 _token = None
 
-def get_token() -> str:
-    pw_hash = hashlib.sha256(os.environ["DEYE_PASSWORD"].encode()).hexdigest().lower()
-    resp = requests.post(
-        f"{BASE_URL}/account/token",
-        params={"appId": os.environ["DEYE_APP_ID"]},
-        json={
-            "appSecret": os.environ["DEYE_APP_SECRET"],
-            "email": os.environ["DEYE_EMAIL"],
-            "password": pw_hash,
-        },
-        timeout=15,
-    )
-    data = resp.json()
-    if not data.get("success", True):
-        raise RuntimeError(f"Login failed: {data}")
-    return data["accessToken"]
+
+def reset() -> None:
+    """Forget the cached token (call after settings change)."""
+    global _token
+    _token = None
 
 
-def post(path: str, token: str, body: dict | None = None) -> dict:
+def _post(cfg: dict, path: str, token: str | None = None,
+          body: dict | None = None, params: dict | None = None) -> dict:
+    headers = {"Authorization": f"Bearer {token}"} if token else {}
     resp = requests.post(
-        f"{BASE_URL}{path}",
-        headers={"Authorization": f"Bearer {token}"},
-        json=body or {},
-        timeout=15,
+        f"{cfg['base_url'].rstrip('/')}{path}",
+        params=params, headers=headers, json=body or {}, timeout=15,
     )
     data = resp.json()
+    # Deye can report errors with HTTP 200, so check the body too
     if not data.get("success", True):
-        raise RuntimeError(f"API error on {path}: {data}")
+        raise RuntimeError(data.get("msg") or str(data))
     return data
 
 
-def get_station_latest(token: str, station_id: int) -> dict:
-    return post("/station/latest", token, {"stationId": station_id})
+def get_token(cfg: dict) -> str:
+    pw_hash = hashlib.sha256(cfg["password"].encode()).hexdigest().lower()
+    data = _post(
+        cfg, "/account/token",
+        params={"appId": cfg["app_id"]},
+        body={"appSecret": cfg["app_secret"], "email": cfg["email"], "password": pw_hash},
+    )
+    return data["accessToken"]
+
+
+def list_stations(cfg: dict) -> list:
+    token = get_token(cfg)
+    return _post(cfg, "/station/list", token, {"page": 1, "size": 20}).get("stationList", [])
+
 
 def fetch_summary() -> dict:
-    """Return the values the widget needs, logging in again if needed."""
     global _token
-    station_id = int(os.environ["DEYE_STATION_ID"])
+    cfg = config.load()
     raw = None
     for attempt in range(2):
         try:
             if _token is None:
-                _token = get_token()
-            raw = get_station_latest(_token, station_id)
+                _token = get_token(cfg)
+            raw = _post(cfg, "/station/latest", _token, {"stationId": int(cfg["station_id"])})
             break
         except RuntimeError:
-            _token = None
+            _token = None  # force a fresh login, then retry once
             if attempt == 1:
                 raise
 
@@ -67,12 +64,7 @@ def fetch_summary() -> dict:
         "solar": raw.get("generationPower") or 0,
         "load": raw.get("consumptionPower") or 0,
         "soc": raw.get("batterySOC"),
-        "battery_flow": charge - discharge,
+        "battery_flow": charge - discharge,  # KEEP YOUR OWN battery_flow LINE HERE
         "grid": raw.get("gridPower"),
         "updated": datetime.fromtimestamp(raw["lastUpdateTime"]),
     }
-
-if __name__ == "__main__":
-    token = get_token()
-    station_id = int(os.environ["DEYE_STATION_ID"])
-    print(get_station_latest(token, station_id))

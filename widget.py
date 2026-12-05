@@ -2,8 +2,10 @@ import sys
 
 from PySide6.QtCore import QObject, QRunnable, QSettings, Qt, QThreadPool, QTimer, Signal
 from PySide6.QtWidgets import QApplication, QFrame, QLabel, QMenu, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QDialog
+from settings import SettingsDialog
 
-
+import config
 import deye_api
 import startup
 
@@ -128,16 +130,29 @@ class SolarWidget(QWidget):
     def contextMenuEvent(self, e):
         menu = QMenu(self)
         menu.addAction("Refresh now", self.refresh)
+        menu.addAction("Settings…", self.open_settings)
         autostart = menu.addAction("Start with Windows")
         autostart.setCheckable(True)
         autostart.setChecked(startup.is_enabled())
         autostart.toggled.connect(startup.set_enabled)
+        menu.addAction("Sign out and quit", self.sign_out)
         menu.addAction("Quit", QApplication.quit)
         menu.exec(e.globalPos())
+
+    def open_settings(self):
+        if SettingsDialog(self).exec() == QDialog.Accepted:
+            self.refresh()
+
+    def sign_out(self):
+        config.clear()
+        QApplication.quit()
 
 
 if __name__ == "__main__":
     app = QApplication(sys.argv)
+    if not config.is_complete(config.load()):
+        if SettingsDialog().exec() != QDialog.Accepted:
+            sys.exit(0)
     w = SolarWidget()
     w.show()
     sys.exit(app.exec())
