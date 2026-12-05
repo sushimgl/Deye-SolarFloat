@@ -104,7 +104,7 @@ class SolarWidget(QWidget):
         self.solar.setText(f"☀  Solar  {d['solar']:,.0f} W")
         self.load.setText(f"🏠  Load  {d['load']:,.0f} W")
         
-        color = "#4cd964" if flow > 0 else "#ff9f0a" if flow < 0 else "white"
+        color = "#4cd964" if flow < 0 else "#ff9f0a" if flow > 0 else "white"
         self.battery.setStyleSheet(f"color: {color};")
 
     def on_error(self, msg: str):
