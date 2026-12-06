@@ -1,4 +1,5 @@
 from PySide6.QtCore import Qt
+from PySide6.QtGui import QColor, QPalette
 from PySide6.QtWidgets import (
     QApplication, QComboBox, QDialog, QDialogButtonBox, QFormLayout,
     QLabel, QLineEdit, QPushButton, QVBoxLayout,
@@ -11,8 +12,32 @@ PORTAL_URL = "https://developer.deyecloud.com/"
 DEFAULT_BASE_URL = "https://eu1-developer.deyecloud.com/v1.0"
 
 
+DIALOG_STYLE = """
+QDialog { background: #141820; }
+QLabel { color: #e6e9ef; font-size: 13px; }
+QLineEdit, QComboBox {
+    background: #1e2430; color: #ffffff; border: 1px solid #3a4252;
+    border-radius: 6px; padding: 6px; selection-background-color: #3b82f6;
+}
+QLineEdit:focus, QComboBox:focus { border: 1px solid #3b82f6; }
+QComboBox QAbstractItemView {
+    background: #1e2430; color: #ffffff; selection-background-color: #3b82f6;
+}
+QPushButton {
+    background: #2b3446; color: #ffffff; border: 1px solid #3a4252;
+    border-radius: 6px; padding: 6px 14px;
+}
+QPushButton:hover { background: #36415a; }
+QPushButton:disabled { color: #7d8797; background: #202636; }
+"""
+
 class SettingsDialog(QDialog):
     def __init__(self, parent=None):
+        self.setStyleSheet(DIALOG_STYLE)
+        palette = self.palette()
+        palette.setColor(QPalette.Link, QColor("#6cb6ff"))  # readable link colour
+        self.setPalette(palette)
+        
         super().__init__(parent)
         self.setWindowTitle("Deye SolarFloat - Sign in")
         self.setMinimumWidth(440)
@@ -81,7 +106,7 @@ class SettingsDialog(QDialog):
         try:
             stations = deye_api.list_stations(cfg)
         except Exception as e:
-            self.status.setStyleSheet("color: #d33;")
+            self.status.setStyleSheet("color: #ff6b6b;")
             self.status.setText(f"Could not connect: {e}")
             return
         finally:
@@ -91,7 +116,7 @@ class SettingsDialog(QDialog):
         for s in stations:
             self.station.addItem(f"{s['name']} ({s['id']})", s["id"])
         ok = self.station.count() > 0
-        self.status.setStyleSheet("color: #2a9d4b;" if ok else "color: #d33;")
+        self.status.setStyleSheet("color: #4cd964;" if ok else "color: #ff6b6b;")
         self.status.setText("Connected." if ok else "Connected, but no stations were found.")
         self.buttons.button(QDialogButtonBox.Save).setEnabled(ok)
 

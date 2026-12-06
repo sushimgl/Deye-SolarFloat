@@ -42,6 +42,12 @@ def list_stations(cfg: dict) -> list:
     token = get_token(cfg)
     return _post(cfg, "/station/list", token, {"page": 1, "size": 20}).get("stationList", [])
 
+def _battery_power(raw: dict) -> float:
+    """Positive = battery is outputting power, negative = battery is charging."""
+    power = raw.get("batteryPower")
+    if power is not None:
+        return power
+    return (raw.get("dischargePower") or 0) - (raw.get("chargePower") or 0)
 
 def fetch_summary() -> dict:
     global _token
@@ -58,13 +64,11 @@ def fetch_summary() -> dict:
             if attempt == 1:
                 raise
 
-    charge = raw.get("chargePower") or 0
-    discharge = raw.get("dischargePower") or 0
     return {
         "solar": raw.get("generationPower") or 0,
         "load": raw.get("consumptionPower") or 0,
         "soc": raw.get("batterySOC"),
-        "battery_flow": charge - discharge,  # KEEP YOUR OWN battery_flow LINE HERE
+        "battery_flow": _battery_power(raw),
         "grid": raw.get("gridPower"),
         "updated": datetime.fromtimestamp(raw["lastUpdateTime"]),
     }

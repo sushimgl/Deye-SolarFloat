@@ -43,7 +43,7 @@ class SolarWidget(QWidget):
 
         card = QFrame(self)
         card.setObjectName("card")
-        self.setStyleSheet(
+        card.setStyleSheet(
             """
             QFrame#card { background: rgba(20, 24, 32, 225); border-radius: 16px; }
             QLabel { color: white; font-size: 15px; background: transparent; }
@@ -88,7 +88,7 @@ class SolarWidget(QWidget):
         QThreadPool.globalInstance().start(self._job)
 
     def on_data(self, d: dict):
-        flow = d["battery_flow"]
+        flow = d["battery_flow"]  # + battery outputting, - battery charging
         if flow > 0:
             state = f"+ {flow:,.0f} W"
         elif flow < 0:
@@ -97,6 +97,9 @@ class SolarWidget(QWidget):
             state = "idle"
         soc = "—" if d["soc"] is None else f"{d['soc']:.0f}%"
         self.battery.setText(f"🔋  Battery  {soc}  ({state})")
+
+        color = "#ff5c5c" if flow > 0 else "#4cd964" if flow < 0 else "white"
+        self.battery.setStyleSheet(f"color: {color};")
 
         grid = "—" if d["grid"] is None else f"{d['grid']:,.0f} W"
         self.grid.setText(f"⚡  Grid  {grid}")
@@ -150,6 +153,7 @@ class SolarWidget(QWidget):
 
 if __name__ == "__main__":
     app = QApplication(sys.argv)
+    app.setQuitOnLastWindowClosed(False)  # closing a dialog must not quit the app
     if not config.is_complete(config.load()):
         if SettingsDialog().exec() != QDialog.Accepted:
             sys.exit(0)
