@@ -33,12 +33,14 @@ QPushButton:disabled { color: #7d8797; background: #202636; }
 
 class SettingsDialog(QDialog):
     def __init__(self, parent=None):
+        super().__init__(parent)
+        
         self.setStyleSheet(DIALOG_STYLE)
         palette = self.palette()
         palette.setColor(QPalette.Link, QColor("#6cb6ff"))  # readable link colour
         self.setPalette(palette)
         
-        super().__init__(parent)
+        
         self.setWindowTitle("Deye SolarFloat - Sign in")
         self.setMinimumWidth(440)
         cfg = config.load()

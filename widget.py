@@ -143,7 +143,9 @@ class SolarWidget(QWidget):
         menu.exec(e.globalPos())
 
     def open_settings(self):
-        if SettingsDialog(self).exec() == QDialog.Accepted:
+        dlg = SettingsDialog(self)
+        dlg.setWindowFlag(Qt.WindowStaysOnTopHint, True)
+        if dlg.exec() == QDialog.Accepted:
             self.refresh()
 
     def sign_out(self):
