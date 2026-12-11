@@ -4,13 +4,28 @@ from PySide6.QtCore import QObject, QRunnable, QSettings, Qt, QThreadPool, QTime
 from PySide6.QtWidgets import QApplication, QFrame, QLabel, QMenu, QVBoxLayout, QWidget
 from PySide6.QtWidgets import QDialog
 from settings import SettingsDialog
+from config import CONFIG_DIR
 
 import config
 import deye_api
 import startup
+import logging
 
 REFRESH_MS = 5 * 60 * 1000 
 
+CONFIG_DIR.mkdir(parents=True, exist_ok=True)
+logging.basicConfig(
+    filename=CONFIG_DIR / "app.log",
+    level=logging.INFO,
+    format="%(asctime)s %(levelname)s %(message)s",
+)
+
+
+def _log_exception(exc_type, exc, tb):
+    logging.error("Unhandled exception", exc_info=(exc_type, exc, tb))
+
+
+sys.excepthook = _log_exception
 
 class Signals(QObject):
     done = Signal(dict)
@@ -115,7 +130,7 @@ class SolarWidget(QWidget):
     def on_error(self, msg: str):
         self._job = None
         self.status.setText("Update failed, will retry")
-        print("Error:", msg)
+        logging.error("Fetch failed: %s", msg)
 
     # ---- drag to move + right-click menu ----
     def mousePressEvent(self, e):
@@ -143,10 +158,13 @@ class SolarWidget(QWidget):
         menu.exec(e.globalPos())
 
     def open_settings(self):
-        dlg = SettingsDialog(self)
-        dlg.setWindowFlag(Qt.WindowStaysOnTopHint, True)
-        if dlg.exec() == QDialog.Accepted:
-            self.refresh()
+        try:
+            dlg = SettingsDialog(self)
+            dlg.setWindowFlag(Qt.WindowStaysOnTopHint, True)
+            if dlg.exec() == QDialog.Accepted:
+                self.refresh()
+        except Exception:
+            logging.exception("Settings dialog failed")
 
     def sign_out(self):
         config.clear()
