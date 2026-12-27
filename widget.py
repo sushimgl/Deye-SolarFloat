@@ -5,7 +5,7 @@ from logging.handlers import RotatingFileHandler
 from pathlib import Path
 
 from PySide6.QtCore import QObject, QRunnable, QSettings, Qt, QThreadPool, QTimer, Signal
-from PySide6.QtGui import QActionGroup, QIcon
+from PySide6.QtGui import QActionGroup, QGuiApplication, QIcon
 from PySide6.QtNetwork import QAbstractSocket, QLocalServer, QLocalSocket
 from PySide6.QtWidgets import (
     QApplication,
@@ -26,7 +26,7 @@ import deye_api
 import startup
 from settings import SettingsDialog
 
-__version__ = "1.1.0"
+__version__ = "1.1.1"
 APP_NAME = "Deye SolarFloat"
 ICON_PATH = "assets/icon.ico"  # change this if your icon file lives elsewhere
 
@@ -94,6 +94,7 @@ class FetchJob(QRunnable):
 class SolarWidget(QWidget):
     def __init__(self):
         super().__init__()
+        self.setWindowTitle(APP_NAME)  # shown in Alt+Tab and on the taskbar
         self.settings = QSettings("DeyeSolarFloat", "Widget")
         self._drag_offset = None
         self._job = None
@@ -174,15 +175,16 @@ class SolarWidget(QWidget):
 
     # ---- window behaviour ----
     def _apply_flags(self):
-        flags = Qt.FramelessWindowHint | Qt.Tool
+        flags = Qt.Window | Qt.FramelessWindowHint  # no Qt.Tool, so it shows in Alt+Tab
         if self.always_on_top:
             flags |= Qt.WindowStaysOnTopHint
         self.setWindowFlags(flags)
 
     def show_widget(self):
-        self.show()
+        self.showNormal()  # also restores it if it was minimized from the taskbar
         self._ensure_on_screen()
         self.raise_()
+        self.activateWindow()
 
     def toggle_visibility(self):
         if self.isVisible():
@@ -406,6 +408,17 @@ class SolarWidget(QWidget):
     def mouseReleaseEvent(self, e):
         self._drag_offset = None
         self.settings.setValue("pos", self.pos())
+
+    def closeEvent(self, e):
+        if QGuiApplication.isSavingSession():  # Windows is shutting down or signing out
+            e.accept()
+            return
+        # Alt+F4 or "Close window" on the taskbar: hide to the tray instead of exiting
+        if self.tray is not None:
+            e.ignore()
+            self.hide()
+        else:
+            self.quit_app()
 
     def contextMenuEvent(self, e):
         self.menu.exec(e.globalPos())
